@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: postgres:15
+    container_name: blog-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-blog_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blog_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-blogdb}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  localstack:
+    image: localstack/localstack:3.5
+    container_name: blog-localstack
+    environment:
+      SERVICES: s3,sns,sqs,dynamodb
+      AWS_DEFAULT_REGION: ${AWS_REGION:-us-east-1}
+      EDGE_PORT: 4566
+    ports:
+      - "4566:4566"
+    volumes:
+      - localstack-data:/var/lib/localstack
+
+  backend:
+    build: ./backend
+    container_name: blog-backend
+    env_file:
+      - .env
+    depends_on:
+      - postgres
+      - localstack
+    ports:
+      - "8000:8000"
+
+  worker:
+    build: ./worker
+    container_name: blog-worker
+    env_file:
+      - .env
+    depends_on:
+      - postgres
+      - localstack
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: blog-frontend
+    environment:
+      VITE_API_URL: http://localhost:8000
+    depends_on:
+      - backend
+    ports:
+      - "5173:5173"
+
+volumes:
+  pgdata:
+  localstack-data:
